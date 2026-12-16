@@ -221,16 +221,24 @@ const KIND={beach:"Ocean beach. Fish the gutters (deeper, darker water between s
 const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 async function findSpots(h){
  const q=`[out:json][timeout:25];(nwr["leisure"="fishing"](around:20000,${h.lat},${h.lon});nwr["man_made"="pier"]["name"](around:20000,${h.lat},${h.lon});nwr["leisure"="slipway"](around:20000,${h.lat},${h.lon});nwr["natural"="beach"]["name"](around:20000,${h.lat},${h.lon});nwr["man_made"~"breakwater|groyne"]["name"](around:20000,${h.lat},${h.lon}););out center 300;`;
+ const out=[];
+ try{
+  window.__AU=window.__AU||await (await fetch("spots-au.json")).json();
+  const K={b:"beach",p:"pier",w:"breakwater",s:"slipway",f:"fishing"};
+  for(const r of window.__AU){if(Math.abs(r[0]-h.lat)>0.25||Math.abs(r[1]-h.lon)>0.3)continue;const d=km(h.lat,h.lon,r[0],r[1]);if(d>20)continue;
+   const kind=K[r[2]];out.push({name:r[3]||(kind=="slipway"?"Boat ramp":"Fishing spot"),lat:r[0],lon:r[1],kind,named:!!r[3],d,src:"https://www.openstreetmap.org/"+(r[4][0]=="n"?"node/":"way/")+r[4].slice(1)})}
+ }catch(e){window.__AU=null}
+ if(!window.__AU){
  let j=null,why="";
  for(const u of OVP){try{const c=new AbortController(),to=setTimeout(()=>c.abort(),15000);const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal});clearTimeout(to);if(!r.ok){why="server "+r.status;continue}const x=await r.json().catch(()=>null);if(x&&Array.isArray(x.elements)&&!(x.remark&&!x.elements.length)){j=x;break}why="bad reply"}catch(e){why=e.name=="AbortError"?"timed out":e.message}}
  if(!j)throw new Error("spot search busy, "+why);
- const seen=new Set(),out=[];
  for(const e of j.elements||[]){
   const t=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)continue;
   const kind=t.natural=="beach"?"beach":t.man_made=="pier"?"pier":/breakwater|groyne/.test(t.man_made||"")?"breakwater":t.leisure=="slipway"?"slipway":"fishing";
   const name=t.name||(kind=="slipway"?"Boat ramp":"Fishing spot");
   out.push({name,lat,lon,kind,named:!!t.name,d:km(h.lat,h.lon,lat,lon),src:`https://www.openstreetmap.org/${e.type}/${e.id}`});
- }
+ }}
+ const seen=new Set();
  const named=out.filter(o=>o.named);
  for(const o of out)if(!o.named&&named.length){const nn=named.reduce((x,y)=>km(o.lat,o.lon,x.lat,x.lon)<km(o.lat,o.lon,y.lat,y.lon)?x:y);if(km(o.lat,o.lon,nn.lat,nn.lon)<3)o.name+=" near "+nn.name}
  out.sort((a,b)=>(b.named-a.named)||(a.d-b.d));
