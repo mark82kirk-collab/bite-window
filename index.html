@@ -218,11 +218,13 @@ const areaKey=h=>h.lat.toFixed(2)+","+h.lon.toFixed(2);
 const POS=ls0.get("bw_pos",{}),CUSTOM=ls0.get("bw_custom",[]);
 let SPOTS=[];
 const KIND={beach:"Ocean beach. Fish the gutters (deeper, darker water between sandbars) for whiting, bream, dart and flathead; low light and a moving tide are best.",pier:"Pier or jetty. Bream, whiting and flathead around the pylons; squid at night under lights.",breakwater:"Rock wall or breakwater. Bream and luderick along the rocks; take care on wet rocks and in swell.",slipway:"Boat ramp. Handy launch spot; the channel and drop-offs nearby often hold flathead.",fishing:"Marked as a fishing spot on OpenStreetMap."};
+const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 async function findSpots(h){
  const q=`[out:json][timeout:25];(nwr["leisure"="fishing"](around:20000,${h.lat},${h.lon});nwr["man_made"="pier"]["name"](around:20000,${h.lat},${h.lon});nwr["leisure"="slipway"](around:20000,${h.lat},${h.lon});nwr["natural"="beach"]["name"](around:20000,${h.lat},${h.lon});nwr["man_made"~"breakwater|groyne"]["name"](around:20000,${h.lat},${h.lon}););out center 300;`;
- const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});
- if(!r.ok)throw new Error("spot search busy ("+r.status+")");
- const j=await r.json(),seen=new Set(),out=[];
+ let j=null,why="";
+ for(const u of OVP){try{const c=new AbortController(),to=setTimeout(()=>c.abort(),15000);const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal});clearTimeout(to);if(!r.ok){why="server "+r.status;continue}const x=await r.json().catch(()=>null);if(x&&Array.isArray(x.elements)){j=x;break}why="bad reply"}catch(e){why=e.name=="AbortError"?"timed out":e.message}}
+ if(!j)throw new Error("spot search busy, "+why);
+ const seen=new Set(),out=[];
  for(const e of j.elements||[]){
   const t=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)continue;
   const kind=t.natural=="beach"?"beach":t.man_made=="pier"?"pier":/breakwater|groyne/.test(t.man_made||"")?"breakwater":t.leisure=="slipway"?"slipway":"fishing";
@@ -253,7 +255,7 @@ async function buildSpots(){
  const base=local?DEF:area;
  const mine=CUSTOM.filter(c=>km(HOME.lat,HOME.lon,c[1],c[2])<60);
  SPOTS=[...base.map(d=>POS[d[0]]?[d[0],POS[d[0]][0],POS[d[0]][1],d[3],d[4],d[5]]:d),...mine.map(c=>POS[c[0]]?[c[0],POS[c[0]][0],POS[c[0]][1],c[3],c[4]||"Your own spot.",""]:[c[0],c[1],c[2],c[3],c[4]||"Your own spot.",""])].slice(0,14);
- if(!SPOTS.length)SPOTS=[[HOME.name,HOME.lat,HOME.lon,"estuary",window.__spotErr?"Couldn't load mapped spots ("+window.__spotErr+"). This is the general forecast for your area: tap the map to add your real spots.":"No mapped fishing spots found near here. This is the general forecast for your area: tap the map to add your real spots.",""]];
+ if(!SPOTS.length)SPOTS=[[HOME.name,HOME.lat,HOME.lon,"estuary",window.__spotErr?"Couldn't load mapped spots ("+window.__spotErr+"). Showing the general forecast for your area for now. Reload later to try again, or tap the map to add your real spots.":"No mapped fishing spots found near here. This is the general forecast for your area: tap the map to add your real spots.",""]];
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
