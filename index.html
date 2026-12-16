@@ -321,8 +321,10 @@ async function load(){
   let w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code,is_day&timezone=auto&forecast_days=3`)).json();
   if(!Array.isArray(w))w=[w];
   W=w.map(x=>x.hourly);
-  try{const m=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${HOME.lat}&longitude=${HOME.lon}&hourly=wave_height,sea_level_height_msl,sea_surface_temperature&timezone=auto&forecast_days=3`)).json();if(!m.hourly)throw 0;M=m.hourly}
-  catch{M={time:W[0].time,wave_height:[],sea_level_height_msl:W[0].time.map(()=>0),sea_surface_temperature:[]}}
+  const mk=async(la,lo)=>{const m=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&hourly=wave_height,sea_level_height_msl,sea_surface_temperature&timezone=auto&forecast_days=3`)).json();if(!m.hourly||m.hourly.sea_level_height_msl.every(v=>v==null))throw 0;return m.hourly};
+  const bch=SPOTS.filter(x=>x[3]=="beach").sort((x,y)=>km(HOME.lat,HOME.lon,x[1],x[2])-km(HOME.lat,HOME.lon,y[1],y[2]))[0];
+  try{M=await mk(HOME.lat,HOME.lon)}catch{try{if(!bch)throw 0;M=await mk(bch[1],bch[2])}
+  catch{M={time:W[0].time,wave_height:[],sea_level_height_msl:W[0].time.map(()=>0),sea_surface_temperature:[]}}}
   if(!M.sea_level_height_msl||M.sea_level_height_msl.every(v=>v==null))M.sea_level_height_msl=W[0].time.map(()=>0);
   render();
  }catch(e){$("vBig").textContent="No forecast";$("vWhy").textContent="Couldn't reach the forecast. Check your internet and reload. ("+e.message+")";$("vbox").className="verdict"}
