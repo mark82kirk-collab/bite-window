@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5560">
+<title>Bite Window</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4efe4,#0c1c1f);--ink:light-dark(#10282c,#e9f1ef);--sea:#0f5560;--sea2:#1c7a84;--sand:light-dark(#fffaf0,#132a2e);--line:light-dark(#d9cfbb,#24464b);--acc:#e8742c;--mut:light-dark(#5b6d6f,#9cb3b1);--go:#2f9e5b;--no:#c8412f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;margin:0}
+h2{font-size:30px;margin-bottom:10px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mut,small{color:var(--mut)}
+header{background:var(--sea);color:#eaf6f4;padding:18px 0 22px}
+header h1{font-size:46px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select.top{background:#0b434c;color:#fff;border:1px solid #2b7f88;border-radius:10px;min-height:44px;padding:0 10px}
+.verdict{margin-top:14px;border-radius:18px;padding:18px;background:var(--sea2)}
+.verdict .big{font:700 52px/1 "Barlow Condensed",sans-serif;color:#fff}
+.verdict.go{background:var(--go)}.verdict.no{background:var(--no)}.verdict.care{background:#b9781c}
+.verdict p{margin:8px 0 0;color:#f1fbf9}
+.cond{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.cond div{background:rgba(255,255,255,.1);border-radius:12px;padding:10px}
+.cond b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif;color:#fff}
+.cond span{font-size:12px;color:#cfe8e4}
+section{padding:20px 0}
+.card{background:var(--sand);border:1px solid var(--line);border-radius:16px;padding:16px}
+.hours{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}
+.hours div{flex:none;width:44px;text-align:center;font-size:11px}
+.hours i{display:block;height:44px;border-radius:6px;margin:3px 0;position:relative}
+.hours i.night{background:repeating-linear-gradient(135deg,#1b2a4a 0 6px,#24365c 6px 12px)!important}
+.hours i.night::after{content:"☾";position:absolute;inset:0;display:grid;place-items:center;color:#c9d6ff;font-size:16px}
+.hours div.inwin i{outline:3px solid var(--acc);outline-offset:1px}
+.hours div.inwin i::after{content:"🐟";position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+.key span{display:flex;gap:6px;align-items:center}.key em{width:18px;height:18px;border-radius:4px;display:inline-block}
+.bw{position:relative;overflow:hidden;border-radius:20px;background:#1d3b4f;color:#fff;padding:20px 20px 0;margin-bottom:14px}
+.bw .lab{font-size:13px;letter-spacing:0;background:rgba(0,0,0,.35);display:inline-block;padding:3px 10px;border-radius:20px}
+.bw .when{font:700 clamp(40px,9vw,64px)/1 "Barlow Condensed",sans-serif;margin-top:8px;text-shadow:0 2px 0 rgba(0,0,0,.15)}
+.bw .spotname{font:700 clamp(28px,6vw,40px)/1.05 "Barlow Condensed",sans-serif;margin-top:4px;color:#fff3d6}
+.bw .sub{margin-top:6px;max-width:30ch;color:#e8fbf8;font-size:15px}
+.bw svg{position:absolute;inset:0;width:100%;height:100%}
+.bw>*:not(svg){position:relative;z-index:1}
+@media(max-width:699px){.bw svg{top:auto;height:66%}}
+.bw{background:linear-gradient(180deg,#1d3b4f 0%,#7a4a45 30%,#c8603a 60%);min-height:430px;padding-bottom:200px;text-shadow:0 1px 8px rgba(10,20,30,.45)}
+@media(min-width:700px){.bw{min-height:340px;padding-bottom:20px}}
+.bw.none{background:linear-gradient(180deg,#5b6d6f,#2c3c3f)}
+.win{font:700 26px/1.1 "Barlow Condensed",sans-serif}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+form .full{grid-column:1/-1}
+label{display:grid;gap:3px;font-size:13px;font-weight:500}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink)}
+.go-btn{background:var(--acc);color:#fff}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.bar .tr{background:var(--line);border-radius:7px}.bar i{display:block;height:12px;border-radius:7px;background:var(--acc)}
+.trip{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+@media(max-width:560px){.cond{grid-template-columns:repeat(2,minmax(0,1fr))}form{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="row" style="justify-content:space-between">
+   <h1>Bite Window</h1>
+   <select class="top" id="spot" aria-label="Spot"></select>
+  </div>
+  <div class="verdict" id="vbox">
+   <div class="big" id="vBig">Loading…</div>
+   <p id="vWhy">Getting the forecast.</p>
+  </div>
+  <div class="cond" id="cond"></div>
+  <p style="font-size:12px;color:#cfe8e4;margin:8px 0 0" id="age"></p>
+ </div>
+</header>
+
+<section><div class="wrap">
+ <h2>Your bite window</h2>
+ <div class="bw" id="bwbox">
+  <span class="lab">Go here, at this time</span>
+  <div class="when" id="best">–</div>
+  <div class="spotname" id="bestSpot"></div>
+  <div class="sub" id="bestWhy"></div>
+  <div class="sub" id="alt" style="font-weight:600;margin-top:8px"></div>
+  <svg viewBox="0 0 600 300" aria-hidden="true" preserveAspectRatio="xMaxYMax slice">
+   <defs>
+    <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3b4f"/><stop offset=".45" stop-color="#c8603a"/><stop offset=".78" stop-color="#f3a35a"/><stop offset="1" stop-color="#ffd59a"/></linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".62" r=".45"><stop offset="0" stop-color="#fff1c9" stop-opacity=".95"/><stop offset=".25" stop-color="#ffcf86" stop-opacity=".55"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e79a5c"/><stop offset=".25" stop-color="#8a5a4f"/><stop offset="1" stop-color="#14262f"/></linearGradient>
+    <linearGradient id="refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c2" stop-opacity=".9"/><stop offset="1" stop-color="#fff0c2" stop-opacity="0"/></linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="1.2"/></filter>
+   </defs>
+   <rect width="600" height="190" fill="url(#sk)"/>
+   <rect width="600" height="190" fill="url(#glow)"/>
+   <circle cx="470" cy="178" r="20" fill="#fff3d0"/>
+   <path d="M0 186 C40 178 70 168 105 170 C140 172 160 160 190 162 C220 164 236 176 262 182 L262 190 H0Z" fill="#3a2a35" opacity=".75"/>
+   <path d="M470 190 C500 184 530 172 560 170 C580 169 592 174 600 176 V190Z" fill="#3a2a35" opacity=".6"/>
+   <rect y="188" width="600" height="112" fill="url(#wt)"/>
+   <g fill="url(#refl)" filter="url(#soft)" transform="translate(50 0)"><rect x="405" y="190" width="30" height="5" rx="2"/><rect x="395" y="200" width="50" height="3" rx="1.5"/><rect x="410" y="210" width="22" height="3" rx="1.5"/><rect x="388" y="222" width="62" height="2.5" rx="1.2"/><rect x="402" y="236" width="34" height="2.5" rx="1.2"/><rect x="380" y="252" width="78" height="2" rx="1"/><rect x="398" y="270" width="44" height="2" rx="1"/></g>
+   <g stroke="#ffd9a0" stroke-opacity=".25" stroke-linecap="round"><path d="M40 214 h60 M150 230 h90 M60 252 h70 M260 246 h80 M500 222 h60 M470 262 h90"/></g>
+   <g transform="translate(120 0)"><g fill="#121a20">
+    <path d="M150 226 C175 234 300 235 345 224 C320 232 190 233 150 226Z"/>
+    <path d="M148 225 C190 228 300 229 348 222 L346 227 C300 233 190 232 150 229Z"/>
+    <path d="M238 222 c-2 -14 2 -26 10 -30 c8 4 12 16 10 30Z"/>
+    <circle cx="248" cy="182" r="8"/>
+    <path d="M236 182 q12 -12 24 0Z"/>
+    <path d="M233 181 h30" stroke="#121a20" stroke-width="2.4"/>
+    <path d="M252 202 L286 208" stroke="#121a20" stroke-width="4" stroke-linecap="round"/>
+    <path d="M176 196 L318 214" stroke="#121a20" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M170 192 l10 -2 l4 8 l-10 2Z M314 212 l10 -2 l4 8 l-10 2Z"/>
+   </g>
+   <path d="M284 208 C330 150 380 118 452 104" stroke="#121a20" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+   <path d="M452 104 C456 170 446 210 438 262" stroke="#fff4d6" stroke-opacity=".6" stroke-width=".8" fill="none"/>
+   <path d="M150 232 C200 240 300 240 345 230" stroke="#0b1114" stroke-opacity=".5" stroke-width="5" fill="none" filter="url(#soft)"/>
+   </g>
+   <g stroke="#121a20" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"><path d="M96 92 q5 -5 10 0 q5 -5 10 0"/><path d="M128 78 q4 -4 8 0 q4 -4 8 0"/></g>
+   <rect width="600" height="300" filter="url(#grain)"/>
+  </svg>
+ </div>
+ <div class="card">
+  <h3 style="font-size:20px;margin:0 0 6px">Next 48 hours at <span id="stripFor"></span></h3>
+  <div class="hours" id="hours"></div>
+  <div class="key"><span><em style="background:var(--go)"></em>Good to go</span><span><em style="background:#d39a32"></em>Take care</span><span><em style="background:var(--no)"></em>Stay home</span><span><em style="background:repeating-linear-gradient(135deg,#1b2a4a 0 4px,#24365c 4px 8px)"></em>Night</span><span><em style="background:var(--go);outline:2px solid var(--acc)"></em>Bite window</span><span>▲ tide rising · ▼ falling</span></div>
+  <p class="mut" style="font-size:12px;margin:8px 0 0">Picks the safest, calmest daylight stretch across all five spots, with the tide moving and a bonus for early morning and evening. Once you've logged 3+ trips at a spot, your catch rate there steers it too. It reads conditions, it can't promise fish.</p>
+ </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <style>
+ #map{height:420px;border-radius:16px;border:1px solid var(--line);z-index:0}
+ .spotcard{margin-top:12px}
+ .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+ .notes p{margin:6px 0;font-size:14px;border-left:3px solid var(--acc);padding-left:8px}
+ </style>
+ <div class="row" style="justify-content:space-between"><h2 style="margin:0">Spot map</h2><button class="ghost" id="me">Show me</button></div>
+ <p class="mut" style="font-size:13px;margin:4px 0 10px">Tap a pin for local knowledge, conditions, its next go time, your results and your notes. Drag a pin to fix its position. Tap anywhere else on the map to add your own spot. Small orange dots are trips you've pinned by GPS.</p>
+ <div id="map"></div>
+ <div class="card spotcard" id="sc"><p class="mut" style="margin:0">Tap a spot on the map.</p></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap card">
+ <h2>Log a trip</h2>
+ <form id="f">
+  <label>Date<input type="date" id="date" required></label>
+  <label>Spot<select id="tspot"></select></label>
+  <label>Start<input type="time" id="start" required></label>
+  <label>Finish<input type="time" id="end" required></label>
+  <label>Flathead<input type="number" min="0" id="c0" value="0"></label>
+  <label>Whiting<input type="number" min="0" id="c1" value="0"></label>
+  <label>Bream<input type="number" min="0" id="c2" value="0"></label>
+  <label>Other<input type="number" min="0" id="c3" value="0"></label>
+  <label>Kept for eating<input type="number" min="0" id="kept" value="0"></label>
+  <label>Bait or lure<input id="bait"></label>
+  <label class="full">Notes<textarea id="notes" rows="2"></textarea></label>
+  <div class="full row">
+   <button class="ghost" type="button" id="gps">Pin my GPS spot</button><span class="mut" id="gpsTxt" style="font-size:13px"></span>
+  </div>
+  <div class="full row"><button class="go-btn" type="submit">Save trip</button><span id="msg" class="mut" style="font-size:14px"></span></div>
+ </form>
+ <p class="mut" style="font-size:12px">Zero-fish trips count. Tide and wind are filled in from the forecast automatically when you save.</p>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap card">
+ <h2>What the log says</h2>
+ <div id="stats" class="mut">No trips yet.</div>
+ <h3 style="font-size:22px;margin:14px 0 4px">Trips</h3>
+ <div id="trips"></div>
+ <div class="row" style="margin-top:12px"><button class="ghost" id="exp">Copy log (backup)</button><span id="expMsg" class="mut" style="font-size:13px"></span></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <h2>Safety rules (always win)</h2>
+ <p style="margin:0">No-go: gusts over 25 km/h, thunderstorms, swell over 1.5 m at the beach spots, or crossing the Farquhar or Harrington bar. Take care: wind over 15 km/h, or swell over 1 m at the beaches. Beach spots: Old Bar Beach and Wallabi Point. Everything else counts as sheltered water. Check BOM marine warnings and NSW DPI bag limits.</p>
+ <p class="mut" style="font-size:12px">Forecast and modelled tide from Open-Meteo, approximate, not official tide tables. Not for navigation.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// type: "beach" = launch through surf, swell matters; "estuary" = sheltered water, wind matters most
+const DEF=[
+ ["Old Bar Beach (surf club)",-31.9705,152.5965,"beach","Ocean beach. Fish the gutters (deeper, darker water between sandbars) for whiting, bream, dart and flathead. Beach worms and pipis are top bait, yabbies next. Whiting like the run-in tide and low light. The beach is an erosion hotspot, so gutters shift after big seas: check them at low tide or on the satellite view.","https://www.visitnsw.com/destinations/north-coast/forster-and-taree-area/old-bar/attractions/old-bar-beach"],
+ ["Mudbishops Point",-31.9645,152.5975,"estuary","Picnic area at the north end of Old Bar, on the way to the Farquhar Inlet mouth. No reliable published fishing reports found, so this one is for your log to work out. Treat it like the inlet flats: whiting and flathead on yabbies or small soft plastics.","https://ozfish.org.au/event/clean-up-mud-bishops-old-bar-nsw-april-2023"],
+ ["Farquhar Inlet flats",-31.9616,152.5993,"estuary","The Manning's southern mouth. A big yabby bed on the flats, reached past the old airfield / Old Bar Reserve: good for wading or paddling for whiting and flathead around the turn of the tide and in low light, when the current isn't ripping. Don't paddle out through the bar. Vehicles need a council beach permit and no dogs in summer (little terns).","https://community.deckee.com/topic/98775-would-love-your-thoughts-nsw-mid-north-coast-solo-fishing-trip"],
+ ["Manning Point spur wall",-31.893,152.663,"estuary","Northern side of the river mouth. Bream and luderick on the walls and around the oyster racks on yabbies and mullet strips. Locals say fish an hour either side of slack water. Whiting off the sand spit in the mouth on live yabbies.","https://www.manningrivertimes.com.au/story/5258007/bream-and-whiting-on-at-harrington/"],
+ ["Harrington wall & spit",-31.8798,152.6896,"estuary","Northern entrance. Bream, luderick and flathead off the wall; whiting at the spit and in the lagoon. Flathead in the Harrington backwater. Keep inside: the back channel gets very shallow at low tide.","https://www.manningrivertimes.com.au/story/4940651/flathead-caught-from-harrington-wall/?cs=1593"],
+ ["Manning River, Croki / Lansdowne",-31.868,152.585,"estuary","Upriver flathead country: around the Lansdowne River mouth, the buoy at Croki and the entrance to Scotts Creek. Drift or troll soft plastics; one local report had 8 flathead trolling plastics after launching at Taree West.","https://www.manningrivertimes.com.au/story/5216038/bream-and-whiting-landed-in-lower-parts-of-the-manning-river/"],
+ ["Wallabi Point / Saltwater",-32.0,152.578,"beach","Beaches either side of Saltwater Point in Saltwater National Park, with a direct ocean boat launch. Saltwater Lagoon and Khappinghat Creek behind it are sheltered paddling water with flathead. Surf beach gutters: whiting, bream, tailor at dawn and dusk.","https://www.nsw.gov.au/visiting-and-exploring-nsw/locations-and-attractions/saltwater-and-wallabi-point-beaches"]
+];
+const ls0={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}};
+const POS=ls0.get("bw_pos",{}),CUSTOM=ls0.get("bw_custom",[]);
+const SPOTS=[...DEF.map(d=>POS[d[0]]?[d[0],POS[d[0]][0],POS[d[0]][1],d[3],d[4],d[5]]:d),...CUSTOM.map(c=>POS[c[0]]?[c[0],POS[c[0]][0],POS[c[0]][1],c[3],c[4]||"Your own spot.",""]:[c[0],c[1],c[2],c[3],c[4]||"Your own spot.",""])];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opts=SPOTS.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join("");
+$("spot").innerHTML='<option value="best">Best spot (auto)</option>'+opts;$("tspot").innerHTML=opts+'<option value="9">Other</option>';
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+$("spot").value=ls.get("bw_spot2","best");if(!$("spot").value)$("spot").value="best";
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+$("date").value=today();
+let W=null,M=null,gps=null,PICK=null;
+const fmtT=s=>{const d=new Date(s);const h=d.getHours();return (h%12||12)+(h<12?"am":"pm")};
+const day=s=>{const d=new Date(s),n=new Date();const dd=Math.round((new Date(d.toDateString())-new Date(n.toDateString()))/864e5);return dd==0?"Today":dd==1?"Tomorrow":d.toLocaleDateString("en-AU",{weekday:"long"})};
+const dirs=["N","NE","E","SE","S","SW","W","NW"];
+const sw=i=>M.wave_height[i]??0;
+// safety first: returns [level, reason]
+function rate(s,i){
+ const h=W[s],g=h.wind_gusts_10m[i],w=h.wind_speed_10m[i],c=h.weather_code[i],beach=SPOTS[s][3]=="beach";
+ if(g>25)return["no",`gusts ${Math.round(g)} km/h`];
+ if(c>=95)return["no","thunderstorms"];
+ if(beach&&sw(i)>1.5)return["no",`${sw(i).toFixed(1)} m swell on the beach`];
+ if(w>15)return["care",`wind ${Math.round(w)} km/h`];
+ if(beach&&sw(i)>1.0)return["care",`${sw(i).toFixed(1)} m swell`];
+ if(h.precipitation[i]>2)return["care","rain"];
+ return["go","light wind"];
+}
+// what the log says about a spot: fish/hour vs overall, only once there are 3+ trips there
+function logBoost(name){
+ const T=ls.get("bw_trips",[]);const at=T.filter(t=>t.spot==name);if(at.length<3)return[0,null];
+ const fh=a=>{const H=a.reduce((x,t)=>x+hrs(t),0);return H?a.reduce((x,t)=>x+tot(t),0)/H:0};
+ const all=fh(T),here=fh(at);if(!all)return[0,null];
+ return[Math.max(-1,Math.min(1,(here-all)/all)),`your log: ${here.toFixed(1)} fish/hr here vs ${all.toFixed(1)} overall`];
+}
+function score(s,i){ // a 3-hour window starting at i
+ const h=W[s];let sc=0;
+ for(let k=0;k<3;k++){const[r]=rate(s,i+k);if(r!="go"||!h.is_day[i+k])return null;sc+=1-h.wind_speed_10m[i+k]/20+Math.abs(M.sea_level_height_msl[i+k+1]-M.sea_level_height_msl[i+k])*3}
+ const hr=new Date(h.time[i]).getHours();if(hr<=7||hr>=16)sc+=0.6; // early morning / evening bonus
+ sc+=logBoost(SPOTS[s][0])[0]*1.5;
+ return sc;
+}
+async function load(){
+ $("vBig").textContent="Loading…";$("vWhy").textContent="Checking all five spots.";
+ try{
+  const la=SPOTS.map(s=>s[1]).join(","),lo=SPOTS.map(s=>s[2]).join(",");
+  let w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code,is_day&timezone=Australia%2FSydney&forecast_days=3`)).json();
+  if(!Array.isArray(w))w=[w];
+  const m=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=-31.97&longitude=152.60&hourly=wave_height,sea_level_height_msl,sea_surface_temperature&timezone=Australia%2FSydney&forecast_days=3`)).json();
+  W=w.map(x=>x.hourly);M=m.hourly;render();
+ }catch(e){$("vBig").textContent="No forecast";$("vWhy").textContent="Couldn't reach the forecast. Check your internet and reload. ("+e.message+")";$("vbox").className="verdict"}
+}
+function tides(){const out=[],s=M.sea_level_height_msl;for(let i=1;i<s.length-1;i++){if(s[i]>s[i-1]&&s[i]>=s[i+1])out.push(["High",M.time[i]]);if(s[i]<s[i-1]&&s[i]<=s[i+1])out.push(["Low",M.time[i]])}return out}
+function render(){
+ const now=new Date(),T0=W[0].time;let i0=T0.findIndex(t=>new Date(t)>now)-1;if(i0<0)i0=0;
+ // best window across every spot
+ const cands=[];
+ for(let s=0;s<SPOTS.length;s++)for(let i=i0;i<Math.min(i0+46,T0.length-4);i++){const sc=score(s,i);if(sc!=null)cands.push([sc,s,i])}
+ cands.sort((a,b)=>b[0]-a[0]);
+ const best=cands[0];
+ const alt=cands.find(c=>best&&c[1]!=best[1]&&Math.abs(c[2]-best[2])<=8)||cands.find(c=>best&&c[1]!=best[1]);
+ const sel=$("spot").value;PICK=sel=="best"?(best?best[1]:0):+sel;
+ // right now verdict for the picked spot
+ const [r,why]=rate(PICK,i0),h=W[PICK];
+ $("vbox").className="verdict "+r;
+ if(sel=="best"){
+  if(best&&best[2]<=i0+1){$("vbox").className="verdict go";$("vBig").textContent="Go now";$("vWhy").textContent=`Head to ${SPOTS[best[1]][0]} until about ${fmtT(W[0].time[best[2]+3])}.`}
+  else if(best){$("vbox").className="verdict care";$("vBig").textContent="Not yet";$("vWhy").textContent=`Next go time: ${day(W[0].time[best[2]])} ${fmtT(W[0].time[best[2]])} at ${SPOTS[best[1]][0]}.`}
+  else{$("vbox").className="verdict no";$("vBig").textContent="Stay home";$("vWhy").textContent="No safe daylight window at any spot in the next 48 hours."}
+ }else{$("vBig").textContent={go:"Good to go",care:"Go with care",no:"Stay home"}[r];$("vWhy").textContent=`Right now at ${SPOTS[PICK][0]}: ${why}, tide ${M.sea_level_height_msl[i0+1]>M.sea_level_height_msl[i0]?"rising":"falling"}.`}
+ const td=tides().filter(x=>new Date(x[1])>now),nh=td.find(x=>x[0]=="High"),nl=td.find(x=>x[0]=="Low");
+ const c=[[Math.round(h.wind_speed_10m[i0])+" "+dirs[Math.round(h.wind_direction_10m[i0]/45)%8],"Wind km/h"],[Math.round(h.wind_gusts_10m[i0]),"Gusts km/h"],[sw(i0).toFixed(1),"Swell m"],[nh?fmtT(nh[1]):"–","Next high"],[nl?fmtT(nl[1]):"–","Next low"],[M.sea_surface_temperature[i0]!=null?M.sea_surface_temperature[i0].toFixed(1):"–","Water °C"]];
+ $("cond").innerHTML=c.map(([v,l])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join("");
+ $("age").textContent=`${SPOTS[PICK][0]} · updated ${now.toLocaleTimeString("en-AU",{hour:"numeric",minute:"2-digit"})} · Open-Meteo`;
+ // the big call
+ $("bwbox").className="bw"+(best?"":" none");
+ if(best){
+  const [,s,i]=best,up=M.sea_level_height_msl[i+2]>M.sea_level_height_msl[i],lb=logBoost(SPOTS[s][0])[1];
+  $("best").textContent=`${day(W[s].time[i])} ${fmtT(W[s].time[i])}–${fmtT(W[s].time[i+3])}`;
+  $("bestSpot").textContent=SPOTS[s][0];
+  $("bestWhy").textContent=`Wind about ${Math.round(W[s].wind_speed_10m[i])} km/h, tide ${up?"running in":"running out"}${SPOTS[s][3]=="beach"?`, swell ${sw(i).toFixed(1)} m`:", sheltered water"}${lb?". "+lb[0].toUpperCase()+lb.slice(1):""}.`;
+  $("alt").textContent=alt?`Plan B: ${SPOTS[alt[1]][0]}, ${day(W[alt[1]].time[alt[2]])} ${fmtT(W[alt[1]].time[alt[2]])}–${fmtT(W[alt[1]].time[alt[2]+3])}`:"";
+ }else{$("best").textContent="No window yet";$("bestSpot").textContent="";$("bestWhy").textContent="No safe daylight stretch at any spot in the next 48 hours. Check again tomorrow.";$("alt").textContent=""}
+ // 48h strip for the picked (or best) spot
+ const col={go:"var(--go)",care:"#d39a32",no:"var(--no)"};let html="";
+ $("stripFor").textContent=SPOTS[PICK][0];
+ for(let i=i0;i<Math.min(i0+48,T0.length-1);i++){
+  const [ri]=rate(PICK,i),up=M.sea_level_height_msl[i+1]>M.sea_level_height_msl[i],win=best&&best[1]==PICK&&i>=best[2]&&i<best[2]+3,night=!W[PICK].is_day[i];
+  html+=`<div class="${win?"inwin":""}"><small>${new Date(T0[i]).getHours()==0||i==i0?day(T0[i]).slice(0,3):"&nbsp;"}</small><i class="${night?"night":""}" style="background:${col[ri]}"></i>${fmtT(T0[i])}<br>${up?"▲":"▼"}</div>`;
+ }
+ $("hours").innerHTML=html;
+ drawPins(i0);if(cur!=null)spotCard(cur);
+}
+$("spot").addEventListener("change",()=>{ls.set("bw_spot2",$("spot").value);if(W)render()});
+$("gps").addEventListener("click",()=>{
+ if(!navigator.geolocation){$("gpsTxt").textContent="GPS not available here.";return}
+ $("gpsTxt").textContent="Finding you…";
+ navigator.geolocation.getCurrentPosition(p=>{gps=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)];$("gpsTxt").textContent="Pinned "+gps.join(", ")},e=>{$("gpsTxt").textContent="Couldn't get GPS: "+e.message},{enableHighAccuracy:true,timeout:15000});
+});
+const hrs=t=>{const f=x=>{const[h,m]=x.split(":").map(Number);return h*60+m};let d=f(t.end)-f(t.start);if(d<0)d+=1440;return d/60};
+const tot=t=>t.c.reduce((a,b)=>a+b,0);
+const SP=["flathead","whiting","bream","other"];
+function stats(){
+ const T=ls.get("bw_trips",[]);
+ if(!T.length){$("stats").textContent="No trips yet.";$("trips").innerHTML="";return}
+ const H=T.reduce((s,t)=>s+hrs(t),0),Fs=T.reduce((s,t)=>s+tot(t),0);
+ const g=k=>{const o={};for(const t of T){const key=t[k]||"?";o[key]??=[0,0,0];o[key][0]+=hrs(t);o[key][1]+=tot(t);o[key][2]++}return Object.entries(o).filter(x=>x[1][0]>0).map(([k,v])=>[k,v[1]/v[0],v[2]]).sort((a,b)=>b[1]-a[1])};
+ const bars=rows=>{const mx=Math.max(...rows.map(r=>r[1]),.01);return rows.map(([k,r,n])=>`<div class="bar"><span>${esc(k)} <small>(${n})</small></span><span class="tr"><i style="width:${r/mx*100}%"></i></span><span>${r.toFixed(2)}</span></div>`).join("")};
+ $("stats").className="";
+ $("stats").innerHTML=`<p style="margin:0 0 8px"><b>${T.length}</b> trips · <b>${H.toFixed(1)}</b> hours · <b>${H?(Fs/H).toFixed(2):"–"}</b> fish per hour</p><h3 style="font-size:20px">Fish per hour by spot</h3>${bars(g("spot"))}<h3 style="font-size:20px;margin-top:10px">By tide</h3>${bars(g("tide"))}<p class="mut" style="font-size:12px">After 3 trips at a spot, its results start steering the bite window.</p>`;
+ $("trips").innerHTML=[...T].reverse().map(t=>`<div class="trip"><b>${esc(t.date)}</b> · ${esc(t.spot)} · ${hrs(t).toFixed(1)} h · <b>${tot(t)}</b> fish${tot(t)?" ("+SP.map((s,i)=>t.c[i]?t.c[i]+" "+s:"").filter(Boolean).join(", ")+")":""}<br><small>${esc(t.tide)} · wind ${esc(t.wind)}${t.bait?" · "+esc(t.bait):""}${t.gps?" · GPS "+esc(t.gps.join(", ")):""}${t.notes?" · "+esc(t.notes):""}</small> <button class="ghost" style="min-height:32px;padding:0 8px;font-size:13px" data-del="${esc(t.id)}">Delete</button></div>`).join("");
+}
+$("trips").addEventListener("click",e=>{const id=e.target.dataset.del;if(!id)return;if(e.target.dataset.sure!="1"){e.target.dataset.sure="1";e.target.textContent="Sure?";return}ls.set("bw_trips",ls.get("bw_trips",[]).filter(t=>t.id!=id));stats();if(W)render()});
+$("f").addEventListener("submit",e=>{
+ e.preventDefault();
+ const v=$("tspot").value,t={id:"t"+Date.now(),date:$("date").value,spot:v=="9"?"Other":SPOTS[v][0],start:$("start").value,end:$("end").value,
+  c:[0,1,2,3].map(i=>+$("c"+i).value||0),kept:+$("kept").value||0,bait:$("bait").value.trim(),notes:$("notes").value.trim(),gps,tide:"?",wind:"?",saved:new Date().toString()};
+ if(W&&M){const ts=new Date(t.date+"T"+t.start);const i=M.time.findIndex(x=>new Date(x)>=ts);if(i>0){t.tide=M.sea_level_height_msl[i+1]>M.sea_level_height_msl[i]?"Rising":"Falling";const s=v=="9"?0:+v;t.wind=Math.round(W[s].wind_speed_10m[i])+" km/h"}}
+ const T=ls.get("bw_trips",[]);T.push(t);ls.set("bw_trips",T);
+ $("msg").textContent=tot(t)?"Saved. Nice.":"Saved. A zero is still good data.";
+ for(const id of["c0","c1","c2","c3","kept"])$(id).value=0;for(const id of["bait","notes","start","end"])$(id).value="";gps=null;$("gpsTxt").textContent="";stats();if(W)render();
+});
+$("exp").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(JSON.stringify(ls.get("bw_trips",[])));$("expMsg").textContent="Copied. Paste it somewhere safe."}catch{$("expMsg").textContent="Couldn't copy here."}});
+
+// ---- map ----
+let map=null,markers=[],cur=null,meDot=null;
+const pinCol={go:"#2f9e5b",care:"#d39a32",no:"#c8412f"};
+function initMap(){
+ if(map||!window.L)return;
+ map=L.map("map",{scrollWheelZoom:false}).setView([-31.955,152.55],11);
+ const street=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:"© OpenStreetMap contributors © CARTO"});
+ const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"});
+ map.on("click",e=>addSpotAt(e.latlng));
+ map.fitBounds(SPOTS.map(x=>[x[1],x[2]]),{padding:[30,30]});
+ sat.addTo(map);L.control.layers({"Satellite":sat,"Map":street},null,{position:"topright"}).addTo(map);
+}
+function addSpotAt(ll){
+ $("sc").innerHTML=`<h2 style="margin:0 0 6px">Add a spot here?</h2><div class="row"><input id="nsName" placeholder="Spot name" style="flex:1"><select id="nsType" style="width:auto"><option value="estuary">Sheltered water</option><option value="beach">Beach</option></select><button class="go-btn" id="nsAdd">Add</button></div><p class="mut" style="font-size:13px">${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</p>`;
+ $("nsAdd").onclick=()=>{const n=$("nsName").value.trim();if(!n)return;const C=ls.get("bw_custom",[]);C.push([n,+ll.lat.toFixed(5),+ll.lng.toFixed(5),$("nsType").value,""]);ls.set("bw_custom",C);location.reload()};
+}
+function drawPins(i0){
+ if(!map)return;
+ markers.forEach(m=>m.remove());markers=[];
+ SPOTS.forEach((sp,k)=>{
+  const [r]=W?rate(k,i0):["go"];
+  const ic=L.divIcon({className:"",html:`<div class="pin" style="background:${pinCol[r]}"></div>`,iconSize:[30,30],iconAnchor:[15,30]});
+  const m=L.marker([sp[1],sp[2]],{icon:ic,title:sp[0],draggable:true}).addTo(map).on("click",()=>spotCard(k));
+  m.on("dragend",()=>{const ll=m.getLatLng(),P=ls.get("bw_pos",{});P[sp[0]]=[+ll.lat.toFixed(5),+ll.lng.toFixed(5)];ls.set("bw_pos",P);sp[1]=P[sp[0]][0];sp[2]=P[sp[0]][1];$("sc").innerHTML=`<p style="margin:0">Moved <b>${esc(sp[0])}</b>. Saved. The forecast uses the new spot next time you open the app.</p>`});
+  m.bindTooltip(sp[0]);markers.push(m);
+ });
+ for(const t of ls.get("bw_trips",[]))if(t.gps)markers.push(L.circleMarker(t.gps,{radius:5,color:"#e8742c",weight:2,fillOpacity:.8}).addTo(map).bindPopup(`${esc(t.date)} · ${tot(t)} fish${t.bait?" · "+esc(t.bait):""}`));
+}
+function spotCard(k){
+ cur=k;const sp=SPOTS[k],now=new Date();
+ let html=`<h2 style="margin:0 0 4px">${esc(sp[0])}</h2><p class="mut" style="margin:0 0 10px;font-size:13px">${sp[3]=="beach"?"Beach: swell matters here.":"Sheltered water: wind matters most here."} Drag the pin if it's in the wrong place.</p>`;
+ if(sp[4])html+=`<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px"><b>Local knowledge</b><br>${esc(sp[4])}${sp[5]?` <a href="${esc(sp[5])}" target="_blank" rel="noopener">Source</a>`:""}</div>`;
+ if(W){
+  const T0=W[0].time;let i0=T0.findIndex(t=>new Date(t)>now)-1;if(i0<0)i0=0;
+  const [r,why]=rate(k,i0),h=W[k];
+  let nb=null;for(let i=i0;i<Math.min(i0+46,T0.length-4);i++){const sc=score(k,i);if(sc!=null&&(!nb||sc>nb[0]))nb=[sc,i]}
+  const td=tides().filter(x=>new Date(x[1])>now).slice(0,3);
+  html+=`<p style="margin:0"><b style="color:${pinCol[r]}">${{go:"Good to go",care:"Go with care",no:"Stay home"}[r]}</b> right now: ${esc(why)}. Wind ${Math.round(h.wind_speed_10m[i0])} km/h ${dirs[Math.round(h.wind_direction_10m[i0]/45)%8]}, gusts ${Math.round(h.wind_gusts_10m[i0])}${sp[3]=="beach"?`, swell ${sw(i0).toFixed(1)} m`:""}.</p>
+  <p style="margin:6px 0"><b>Best time here:</b> ${nb?`${day(T0[nb[1]])} ${fmtT(T0[nb[1]])}–${fmtT(T0[nb[1]+3])}`:"no safe daylight window in the next 48 hours"}</p>
+  <p style="margin:6px 0"><b>Tides:</b> ${td.map(x=>x[0]+" "+day(x[1]).slice(0,3)+" "+fmtT(x[1])).join(" · ")||"–"}</p>`;
+ }
+ const T=ls.get("bw_trips",[]).filter(t=>t.spot==sp[0]);
+ if(T.length){const H=T.reduce((a,t)=>a+hrs(t),0),Fs=T.reduce((a,t)=>a+tot(t),0);const bait={};for(const t of T)if(t.bait&&tot(t))bait[t.bait]=(bait[t.bait]||0)+tot(t);const bb=Object.entries(bait).sort((a,b)=>b[1]-a[1])[0];
+  html+=`<p style="margin:6px 0"><b>Your log:</b> ${T.length} trips, ${Fs} fish, ${H?(Fs/H).toFixed(2):"–"} per hour${bb?`. Best bait so far: ${esc(bb[0])}`:""}.</p>`}
+ else html+=`<p class="mut" style="margin:6px 0">No trips logged here yet.</p>`;
+ const N=ls.get("bw_notes",{})[sp[0]]||[];
+ html+=`<h3 style="font-size:20px;margin:12px 0 4px">Notes</h3><div class="notes">${N.map(n=>`<p>${esc(n.t)} <small>${esc(n.d)}</small></p>`).join("")||'<p class="mut" style="border:0;padding:0">No notes yet. Rocks, snags, ramps, where they were biting…</p>'}</div>
+  <div class="row" style="margin-top:8px"><input id="noteIn" placeholder="Add a note about this spot" style="flex:1"><button class="go-btn" id="noteAdd">Add</button></div>`;
+ $("sc").innerHTML=html;
+ $("noteAdd").onclick=()=>{const v=$("noteIn").value.trim();if(!v)return;const all=ls.get("bw_notes",{});(all[sp[0]]??=[]).push({t:v,d:today()});ls.set("bw_notes",all);spotCard(k)};
+}
+$("me").addEventListener("click",()=>{
+ if(!map||!navigator.geolocation)return;
+ navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];if(meDot)meDot.remove();meDot=L.circleMarker(ll,{radius:8,color:"#fff",weight:3,fillColor:"#2b6cff",fillOpacity:1}).addTo(map);map.setView(ll,14)},()=>{},{enableHighAccuracy:true,timeout:15000});
+});
+initMap();
+stats();load();setInterval(load,30*60*1000);
+}
+</script>
+</body>
+</html>
