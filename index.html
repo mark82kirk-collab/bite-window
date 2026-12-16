@@ -222,7 +222,7 @@ const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.syst
 async function findSpots(h){
  const q=`[out:json][timeout:25];(nwr["leisure"="fishing"](around:20000,${h.lat},${h.lon});nwr["man_made"="pier"]["name"](around:20000,${h.lat},${h.lon});nwr["leisure"="slipway"](around:20000,${h.lat},${h.lon});nwr["natural"="beach"]["name"](around:20000,${h.lat},${h.lon});nwr["man_made"~"breakwater|groyne"]["name"](around:20000,${h.lat},${h.lon}););out center 300;`;
  let j=null,why="";
- for(const u of OVP){try{const c=new AbortController(),to=setTimeout(()=>c.abort(),15000);const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal});clearTimeout(to);if(!r.ok){why="server "+r.status;continue}const x=await r.json().catch(()=>null);if(x&&Array.isArray(x.elements)){j=x;break}why="bad reply"}catch(e){why=e.name=="AbortError"?"timed out":e.message}}
+ for(const u of OVP){try{const c=new AbortController(),to=setTimeout(()=>c.abort(),15000);const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal});clearTimeout(to);if(!r.ok){why="server "+r.status;continue}const x=await r.json().catch(()=>null);if(x&&Array.isArray(x.elements)&&!(x.remark&&!x.elements.length)){j=x;break}why="bad reply"}catch(e){why=e.name=="AbortError"?"timed out":e.message}}
  if(!j)throw new Error("spot search busy, "+why);
  const seen=new Set(),out=[];
  for(const e of j.elements||[]){
@@ -249,8 +249,8 @@ async function buildSpots(){
  let area=[];
  if(!local){
   const c=ls0.get("bw_area",null);
-  if(c&&c.key==areaKey(HOME))area=c.spots;
-  else{try{area=await findSpots(HOME);ls0.set("bw_area",{key:areaKey(HOME),spots:area})}catch(e){area=[];window.__spotErr=e.message}}
+  if(c&&c.key==areaKey(HOME)&&c.spots.length)area=c.spots;
+  else{try{area=await findSpots(HOME);if(area.length)ls0.set("bw_area",{key:areaKey(HOME),spots:area})}catch(e){area=[];window.__spotErr=e.message}}
  }
  const base=local?DEF:area;
  const mine=CUSTOM.filter(c=>km(HOME.lat,HOME.lon,c[1],c[2])<60);
