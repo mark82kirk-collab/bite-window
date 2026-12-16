@@ -26,6 +26,11 @@ select.top{background:#0b434c;color:#fff;border:1px solid #2b7f88;border-radius:
 .verdict .big{font:700 52px/1 "Barlow Condensed",sans-serif;color:#fff}
 .verdict.go{background:var(--go)}.verdict.no{background:var(--no)}.verdict.care{background:#b9781c}
 .verdict p{margin:8px 0 0;color:#f1fbf9}
+.area-btn{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.area-panel{margin-top:10px;background:rgba(0,0,0,.2);border-radius:14px;padding:12px}
+.area-panel input{background:#fff;color:#10282c}
+.ghost.light{color:#fff;border-color:rgba(255,255,255,.4)}
+#areaRes button{display:block;width:100%;text-align:left;margin-top:6px;background:rgba(255,255,255,.1);color:#fff;font-weight:500}
 .cond{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .cond div{background:rgba(255,255,255,.1);border-radius:12px;padding:10px}
 .cond b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif;color:#fff}
@@ -72,6 +77,14 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
   <div class="row" style="justify-content:space-between">
    <h1>Bite Window</h1>
    <select class="top" id="spot" aria-label="Spot"></select>
+  </div>
+  <div class="row" style="margin-top:10px">
+   <button class="area-btn" id="areaBtn" aria-expanded="false">📍 <span id="areaName">Your area</span> · change</button>
+  </div>
+  <div class="area-panel" id="areaPanel" hidden>
+   <div class="row"><input id="areaQ" placeholder="Town or beach, e.g. Port Macquarie" style="flex:1"><button class="go-btn" id="areaGo">Search</button></div>
+   <div class="row" style="margin-top:8px"><button class="ghost light" id="areaGps">Use my location</button><span id="areaMsg" style="font-size:13px;color:#cfe8e4"></span></div>
+   <div id="areaRes"></div>
   </div>
   <div class="verdict" id="vbox">
    <div class="big" id="vBig">Loading…</div>
@@ -130,7 +143,7 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
   <h3 style="font-size:20px;margin:0 0 6px">Next 48 hours at <span id="stripFor"></span></h3>
   <div class="hours" id="hours"></div>
   <div class="key"><span><em style="background:var(--go)"></em>Good to go</span><span><em style="background:#d39a32"></em>Take care</span><span><em style="background:var(--no)"></em>Stay home</span><span><em style="background:repeating-linear-gradient(135deg,#1b2a4a 0 4px,#24365c 4px 8px)"></em>Night</span><span><em style="background:var(--go);outline:2px solid var(--acc)"></em>Bite window</span><span>▲ tide rising · ▼ falling</span></div>
-  <p class="mut" style="font-size:12px;margin:8px 0 0">Picks the safest, calmest daylight stretch across all five spots, with the tide moving and a bonus for early morning and evening. Once you've logged 3+ trips at a spot, your catch rate there steers it too. It reads conditions, it can't promise fish.</p>
+  <p class="mut" style="font-size:12px;margin:8px 0 0">Picks the safest, calmest daylight stretch across all your spots, with the tide moving and a bonus for early morning and evening. Once you've logged 3+ trips at a spot, your catch rate there steers it too. It reads conditions, it can't promise fish.</p>
  </div>
 </div></section>
 
@@ -179,7 +192,8 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 
 <section style="padding-top:0"><div class="wrap">
  <h2>Safety rules (always win)</h2>
- <p style="margin:0">No-go: gusts over 25 km/h, thunderstorms, swell over 1.5 m at the beach spots, or crossing the Farquhar or Harrington bar. Take care: wind over 15 km/h, or swell over 1 m at the beaches. Beach spots: Old Bar Beach and Wallabi Point. Everything else counts as sheltered water. Check BOM marine warnings and NSW DPI bag limits.</p>
+ <p style="margin:0">No-go: gusts over 25 km/h, thunderstorms, swell over 1.5 m at the beach spots, or crossing a river bar. Take care: wind over 15 km/h, or swell over 1 m at the beaches. Beaches count as beach spots; piers, ramps, rivers and lakes count as sheltered water. Check your local marine warnings and bag limits.</p>
+ <p class="mut" style="font-size:12px">Spots outside Old Bar come from OpenStreetMap (© OpenStreetMap contributors). They show where people can fish, not whether fish are there. Your own notes and logged trips make it smarter.</p>
  <p class="mut" style="font-size:12px">Forecast and modelled tide from Open-Meteo, approximate, not official tide tables. Not for navigation.</p>
 </div></section>
 
@@ -196,11 +210,70 @@ const DEF=[
  ["Manning River, Croki / Lansdowne",-31.868,152.585,"estuary","Upriver flathead country: around the Lansdowne River mouth, the buoy at Croki and the entrance to Scotts Creek. Drift or troll soft plastics; one local report had 8 flathead trolling plastics after launching at Taree West.","https://www.manningrivertimes.com.au/story/5216038/bream-and-whiting-landed-in-lower-parts-of-the-manning-river/"],
  ["Wallabi Point / Saltwater",-32.0,152.578,"beach","Beaches either side of Saltwater Point in Saltwater National Park, with a direct ocean boat launch. Saltwater Lagoon and Khappinghat Creek behind it are sheltered paddling water with flathead. Surf beach gutters: whiting, bream, tailor at dawn and dusk.","https://www.nsw.gov.au/visiting-and-exploring-nsw/locations-and-attractions/saltwater-and-wallabi-point-beaches"]
 ];
-const ls0={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}};
+const ls0={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const OLDBAR={name:"Old Bar, NSW",lat:-31.97,lon:152.59};
+const km=(a,b,c,d)=>{const r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+const HOME=ls0.get("bw_home",OLDBAR);
+const areaKey=h=>h.lat.toFixed(2)+","+h.lon.toFixed(2);
 const POS=ls0.get("bw_pos",{}),CUSTOM=ls0.get("bw_custom",[]);
-const SPOTS=[...DEF.map(d=>POS[d[0]]?[d[0],POS[d[0]][0],POS[d[0]][1],d[3],d[4],d[5]]:d),...CUSTOM.map(c=>POS[c[0]]?[c[0],POS[c[0]][0],POS[c[0]][1],c[3],c[4]||"Your own spot.",""]:[c[0],c[1],c[2],c[3],c[4]||"Your own spot.",""])];
+let SPOTS=[];
+const KIND={beach:"Ocean beach. Fish the gutters (deeper, darker water between sandbars) for whiting, bream, dart and flathead; low light and a moving tide are best.",pier:"Pier or jetty. Bream, whiting and flathead around the pylons; squid at night under lights.",breakwater:"Rock wall or breakwater. Bream and luderick along the rocks; take care on wet rocks and in swell.",slipway:"Boat ramp. Handy launch spot; the channel and drop-offs nearby often hold flathead.",fishing:"Marked as a fishing spot on OpenStreetMap."};
+async function findSpots(h){
+ const q=`[out:json][timeout:25];(nwr["leisure"="fishing"](around:20000,${h.lat},${h.lon});nwr["man_made"="pier"]["name"](around:20000,${h.lat},${h.lon});nwr["leisure"="slipway"](around:20000,${h.lat},${h.lon});nwr["natural"="beach"]["name"](around:20000,${h.lat},${h.lon});nwr["man_made"~"breakwater|groyne"]["name"](around:20000,${h.lat},${h.lon}););out center 300;`;
+ const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});
+ if(!r.ok)throw new Error("spot search busy ("+r.status+")");
+ const j=await r.json(),seen=new Set(),out=[];
+ for(const e of j.elements||[]){
+  const t=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)continue;
+  const kind=t.natural=="beach"?"beach":t.man_made=="pier"?"pier":/breakwater|groyne/.test(t.man_made||"")?"breakwater":t.leisure=="slipway"?"slipway":"fishing";
+  const name=t.name||(kind=="slipway"?"Boat ramp":"Fishing spot");
+  out.push({name,lat,lon,kind,named:!!t.name,d:km(h.lat,h.lon,lat,lon),src:`https://www.openstreetmap.org/${e.type}/${e.id}`});
+ }
+ const named=out.filter(o=>o.named);
+ for(const o of out)if(!o.named&&named.length){const nn=named.reduce((x,y)=>km(o.lat,o.lon,x.lat,x.lon)<km(o.lat,o.lon,y.lat,y.lon)?x:y);if(km(o.lat,o.lon,nn.lat,nn.lon)<3)o.name+=" near "+nn.name}
+ out.sort((a,b)=>(b.named-a.named)||(a.d-b.d));
+ const pick=[];let nb=0;
+ for(const o of out){
+  let n=o.name;if(!o.named){let k=2;while(seen.has(n))n=o.name+" "+k++;}
+  if(seen.has(n))continue;
+  if(o.kind=="beach"){if(nb>=4)continue;nb++}
+  seen.add(n);pick.push([n,+o.lat.toFixed(5),+o.lon.toFixed(5),o.kind=="beach"?"beach":"estuary",KIND[o.kind]+(o.named?"":" No name on the map yet."),o.src,o.d]);
+  if(pick.length>=10)break;
+ }
+ return pick.sort((a,b)=>a[6]-b[6]).map(x=>x.slice(0,6));
+}
+async function buildSpots(){
+ const local=km(HOME.lat,HOME.lon,OLDBAR.lat,OLDBAR.lon)<35;
+ let area=[];
+ if(!local){
+  const c=ls0.get("bw_area",null);
+  if(c&&c.key==areaKey(HOME))area=c.spots;
+  else{try{area=await findSpots(HOME);ls0.set("bw_area",{key:areaKey(HOME),spots:area})}catch(e){area=[];window.__spotErr=e.message}}
+ }
+ const base=local?DEF:area;
+ const mine=CUSTOM.filter(c=>km(HOME.lat,HOME.lon,c[1],c[2])<60);
+ SPOTS=[...base.map(d=>POS[d[0]]?[d[0],POS[d[0]][0],POS[d[0]][1],d[3],d[4],d[5]]:d),...mine.map(c=>POS[c[0]]?[c[0],POS[c[0]][0],POS[c[0]][1],c[3],c[4]||"Your own spot.",""]:[c[0],c[1],c[2],c[3],c[4]||"Your own spot.",""])].slice(0,14);
+ if(!SPOTS.length)SPOTS=[[HOME.name,HOME.lat,HOME.lon,"estuary",window.__spotErr?"Couldn't load mapped spots ("+window.__spotErr+"). This is the general forecast for your area: tap the map to add your real spots.":"No mapped fishing spots found near here. This is the general forecast for your area: tap the map to add your real spots.",""]];
+}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// ---- area picker ----
+const $$=id=>document.getElementById(id);
+$$("areaName").textContent=HOME.name;
+$$("areaBtn").onclick=()=>{const p=$$("areaPanel");p.hidden=!p.hidden;$$("areaBtn").setAttribute("aria-expanded",String(!p.hidden));if(!p.hidden)$$("areaQ").focus()};
+function setHome(h){ls0.set("bw_home",h);ls0.set("bw_spot2","best");location.reload()}
+async function areaSearch(){
+ const q=$$("areaQ").value.trim();if(!q)return;$$("areaMsg").textContent="Searching…";$$("areaRes").innerHTML="";
+ try{const j=await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name="+encodeURIComponent(q))).json();
+  const R=j.results||[];$$("areaMsg").textContent=R.length?"Pick one:":"No places found. Try a nearby town.";
+  R.forEach(r=>{const b=document.createElement("button");const nm=[r.name,r.admin1,r.country_code].filter(Boolean).join(", ");b.textContent=nm;b.onclick=()=>{$$("areaMsg").textContent="Finding fishing spots near "+r.name+"…";setHome({name:[r.name,r.admin1].filter(Boolean).join(", "),lat:r.latitude,lon:r.longitude})};$$("areaRes").appendChild(b)});
+ }catch(e){$$("areaMsg").textContent="Search failed: "+e.message}
+}
+$$("areaGo").onclick=areaSearch;$$("areaQ").addEventListener("keydown",e=>{if(e.key=="Enter")areaSearch()});
+$$("areaGps").onclick=()=>{if(!navigator.geolocation){$$("areaMsg").textContent="GPS not available here.";return}$$("areaMsg").textContent="Finding you…";navigator.geolocation.getCurrentPosition(p=>setHome({name:"My location",lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4)}),e=>{$$("areaMsg").textContent="Couldn't get GPS: "+e.message},{enableHighAccuracy:true,timeout:15000})};
+(async()=>{
+ if(km(HOME.lat,HOME.lon,OLDBAR.lat,OLDBAR.lon)>=35&&!(ls0.get("bw_area",{}).key==areaKey(HOME))){$$("vBig").textContent="Finding spots…";$$("vWhy").textContent="Looking for beaches, piers, ramps and fishing spots near "+HOME.name+"."}
+ await buildSpots();
 const opts=SPOTS.map((s,i)=>`<option value="${i}">${s[0]}</option>`).join("");
 $("spot").innerHTML='<option value="best">Best spot (auto)</option>'+opts;$("tspot").innerHTML=opts+'<option value="9">Other</option>';
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -239,13 +312,16 @@ function score(s,i){ // a 3-hour window starting at i
  return sc;
 }
 async function load(){
- $("vBig").textContent="Loading…";$("vWhy").textContent="Checking all five spots.";
+ $("vBig").textContent="Loading…";$("vWhy").textContent=`Checking ${SPOTS.length} spot${SPOTS.length>1?"s":""} near ${HOME.name}.`;
  try{
   const la=SPOTS.map(s=>s[1]).join(","),lo=SPOTS.map(s=>s[2]).join(",");
-  let w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code,is_day&timezone=Australia%2FSydney&forecast_days=3`)).json();
+  let w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code,is_day&timezone=auto&forecast_days=3`)).json();
   if(!Array.isArray(w))w=[w];
-  const m=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=-31.97&longitude=152.60&hourly=wave_height,sea_level_height_msl,sea_surface_temperature&timezone=Australia%2FSydney&forecast_days=3`)).json();
-  W=w.map(x=>x.hourly);M=m.hourly;render();
+  W=w.map(x=>x.hourly);
+  try{const m=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${HOME.lat}&longitude=${HOME.lon}&hourly=wave_height,sea_level_height_msl,sea_surface_temperature&timezone=auto&forecast_days=3`)).json();if(!m.hourly)throw 0;M=m.hourly}
+  catch{M={time:W[0].time,wave_height:[],sea_level_height_msl:W[0].time.map(()=>0),sea_surface_temperature:[]}}
+  if(!M.sea_level_height_msl||M.sea_level_height_msl.every(v=>v==null))M.sea_level_height_msl=W[0].time.map(()=>0);
+  render();
  }catch(e){$("vBig").textContent="No forecast";$("vWhy").textContent="Couldn't reach the forecast. Check your internet and reload. ("+e.message+")";$("vbox").className="verdict"}
 }
 function tides(){const out=[],s=M.sea_level_height_msl;for(let i=1;i<s.length-1;i++){if(s[i]>s[i-1]&&s[i]>=s[i+1])out.push(["High",M.time[i]]);if(s[i]<s[i-1]&&s[i]<=s[i+1])out.push(["Low",M.time[i]])}return out}
@@ -325,11 +401,11 @@ let map=null,markers=[],cur=null,meDot=null;
 const pinCol={go:"#2f9e5b",care:"#d39a32",no:"#c8412f"};
 function initMap(){
  if(map||!window.L)return;
- map=L.map("map",{scrollWheelZoom:false}).setView([-31.955,152.55],11);
+ map=L.map("map",{scrollWheelZoom:false}).setView([HOME.lat,HOME.lon],11);
  const street=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:"© OpenStreetMap contributors © CARTO"});
  const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"});
  map.on("click",e=>addSpotAt(e.latlng));
- map.fitBounds(SPOTS.map(x=>[x[1],x[2]]),{padding:[30,30]});
+ if(SPOTS.length>1)map.fitBounds(SPOTS.map(x=>[x[1],x[2]]),{padding:[30,30]});else map.setView([SPOTS[0][1],SPOTS[0][2]],12);
  sat.addTo(map);L.control.layers({"Satellite":sat,"Map":street},null,{position:"topright"}).addTo(map);
 }
 function addSpotAt(ll){
@@ -351,7 +427,7 @@ function drawPins(i0){
 function spotCard(k){
  cur=k;const sp=SPOTS[k],now=new Date();
  let html=`<h2 style="margin:0 0 4px">${esc(sp[0])}</h2><p class="mut" style="margin:0 0 10px;font-size:13px">${sp[3]=="beach"?"Beach: swell matters here.":"Sheltered water: wind matters most here."} Drag the pin if it's in the wrong place.</p>`;
- if(sp[4])html+=`<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px"><b>Local knowledge</b><br>${esc(sp[4])}${sp[5]?` <a href="${esc(sp[5])}" target="_blank" rel="noopener">Source</a>`:""}</div>`;
+ if(sp[4])html+=`<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px"><b>${sp[5]&&sp[5].includes("openstreetmap")?"What this spot is":"Local knowledge"}</b><br>${esc(sp[4])}${sp[5]?` <a href="${esc(sp[5])}" target="_blank" rel="noopener">Source</a>`:""}</div>`;
  if(W){
   const T0=W[0].time;let i0=T0.findIndex(t=>new Date(t)>now)-1;if(i0<0)i0=0;
   const [r,why]=rate(k,i0),h=W[k];
@@ -377,6 +453,7 @@ $("me").addEventListener("click",()=>{
 });
 initMap();
 stats();load();setInterval(load,30*60*1000);
+})();
 }
 </script>
 </body>
