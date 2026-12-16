@@ -240,7 +240,8 @@ async function findSpots(h){
  }}
  const seen=new Set();
  const named=out.filter(o=>o.named);
- for(const o of out)if(!o.named&&named.length){const nn=named.reduce((x,y)=>km(o.lat,o.lon,x.lat,x.lon)<km(o.lat,o.lon,y.lat,y.lon)?x:y);if(km(o.lat,o.lon,nn.lat,nn.lon)<3)o.name+=" near "+nn.name}
+ const cmp=(la,lo)=>{const b=(Math.atan2((lo-h.lon)*Math.cos(h.lat*Math.PI/180),la-h.lat)*180/Math.PI+360)%360;return["N","NE","E","SE","S","SW","W","NW"][Math.round(b/45)%8]};
+ for(const o of out){o.name=o.name.replace(/\s*\((?:[A-Z]|\d+)\)$/,"");if(!o.named){const nn=named.length?named.reduce((x,y)=>km(o.lat,o.lon,x.lat,x.lon)<km(o.lat,o.lon,y.lat,y.lon)?x:y):null;o.name+=nn&&km(o.lat,o.lon,nn.lat,nn.lon)<3?" near "+nn.name:o.d<1?" in "+h.name.split(",")[0]:`, ${o.d.toFixed(0)} km ${cmp(o.lat,o.lon)} of ${h.name.split(",")[0]}`}}
  out.sort((a,b)=>(b.named-a.named)||(a.d-b.d));
  const pick=[];let nb=0;
  for(const o of out){
